@@ -1,0 +1,65 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "django-iran-payment"
+version = "0.1.0"
+description = "Extensible, database-configured Django payment plugin for Iranian gateways (Card-to-Card, Zibal, Zarinpal) with encrypted credentials and immutable transaction history."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Hossein Yaghoubi", email = "hossein.yaghoubi13@gmail.com" },
+]
+keywords = ["django", "payment", "iran", "zibal", "zarinpal", "card-to-card", "plugin"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Framework :: Django :: 5.0",
+    "Framework :: Django :: 5.1",
+    "Framework :: Django :: 6.0",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "Django>=4.2",
+    "cryptography>=42.0",
+]
+
+[project.optional-dependencies]
+drf = [
+    "djangorestframework>=3.14",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-django>=4.8",
+    "djangorestframework>=3.14",
+    "Pillow>=10.0",
+]
+
+[project.entry-points."django_iran_payment.providers"]
+card_to_card = "django_iran_payment.providers.card_to_card:CardToCardProvider"
+zibal = "django_iran_payment.providers.zibal:ZibalProvider"
+zarinpal = "django_iran_payment.providers.zarinpal:ZarinpalProvider"
+
+[project.urls]
+Homepage = "https://github.com/hypy13/django-iran-payment"
+Repository = "https://github.com/hypy13/django-iran-payment"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/django_iran_payment"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+pythonpath = ["src", "."]
+testpaths = ["tests"]

@@ -53,8 +53,8 @@ zibal = "django_iran_payment.providers.zibal:ZibalProvider"
 zarinpal = "django_iran_payment.providers.zarinpal:ZarinpalProvider"
 
 [project.urls]
-Homepage = "https://github.com/hypy13/django-iran-payment"
-Repository = "https://github.com/hypy13/django-iran-payment"
+Homepage = "https://github.com/hypy13/django-iran-payments"
+Repository = "https://github.com/hypy13/django-iran-payments"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/django_iran_payment"]

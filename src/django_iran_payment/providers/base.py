@@ -271,6 +271,9 @@ class BasePaymentProvider(ABC):
         """Extract provider callback parameters from an incoming Django HttpRequest."""
         return CallbackPayload(provider_reference="", raw_params={})
 
+    def validate_callback(self, *, transaction: Any, callback: CallbackPayload) -> None:
+        """Validate the callback against the stored transaction before acting on it."""
+
     def verify(
         self,
         *,

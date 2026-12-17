@@ -3,9 +3,9 @@
 from unittest.mock import MagicMock, patch
 
 from django.core.exceptions import ValidationError
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 
-from django_iran_payment.exceptions import ProviderAPIError
+from django_iran_payment.exceptions import InvalidCallbackError, ProviderAPIError
 from django_iran_payment.models import PaymentGatewayConfig
 from django_iran_payment.providers.base import BasePaymentProvider, CallbackPayload, InitiationResult, PaymentContext
 from django_iran_payment.providers.card_to_card import CardToCardProvider
@@ -107,7 +107,7 @@ class GatewayAdapterTests(SimpleTestCase):
             return 200, {"result": 100, "amount": 1_000_000, "refNumber": 555666, "cardNumber": "603799******0014"}
 
         provider = ZibalProvider(http_post=fake_post)
-        tx = self._dummy_tx(amount=100_000, currency="IRT")
+        tx = self._dummy_tx(amount=100_000, currency="IRT", provider_reference="987654321")
         init = provider.initiate(
             transaction=tx,
             config={"merchant": "zibal", "sandbox": True},
@@ -134,6 +134,107 @@ class GatewayAdapterTests(SimpleTestCase):
             callback=CallbackPayload(provider_reference="987654321"),
         )
         self.assertFalse(bad_ver.succeeded)
+
+    def test_zibal_sandbox_uses_test_merchant_and_preserves_live_credentials(self):
+        post = MagicMock(return_value=(200, {"result": 100, "trackId": 123}))
+        provider = ZibalProvider(http_post=post)
+        for merchant in ("", "live-merchant"):
+            with self.subTest(merchant=merchant):
+                config = {"sandbox": True, "merchant": merchant}
+                self.assertEqual(provider.validate_config(config, require_complete=True)["merchant"], merchant)
+                provider.initiate(
+                    transaction=self._dummy_tx(currency="IRR"),
+                    config=config,
+                    context=PaymentContext(callback_url="https://shop.test/cb"),
+                )
+                self.assertEqual(post.call_args.args[1]["merchant"], "zibal")
+                self.assertEqual(post.call_args.args[1]["amount"], 100_000)
+        self.assertFalse(provider.is_configured({"merchant": "zibal"}))
+        self.assertFalse(provider.is_configured({}))
+        self.assertTrue(provider.is_configured({"merchant": "live-merchant"}))
+
+    def test_zibal_rejects_invalid_initiation_responses(self):
+        for response in (
+            (503, {"result": 100, "trackId": 123}),
+            (200, {"result": 100, "trackId": "../bad"}),
+            (200, {"result": []}),
+        ):
+            with self.subTest(response=response), self.assertRaises(ProviderAPIError):
+                ZibalProvider(http_post=MagicMock(return_value=response)).initiate(
+                    transaction=self._dummy_tx(),
+                    config={"sandbox": True},
+                    context=PaymentContext(callback_url="https://shop.test/cb"),
+                )
+
+    def test_zibal_verify_uses_only_the_stored_tracking_id(self):
+        post = MagicMock()
+        provider = ZibalProvider(http_post=post)
+        for reference in ("", "ABC", "456"):
+            with self.subTest(reference=reference), self.assertRaises(InvalidCallbackError):
+                provider.verify(
+                    transaction=self._dummy_tx(provider_reference="123"),
+                    config={"sandbox": True},
+                    callback=CallbackPayload(provider_reference=reference),
+                )
+        post.assert_not_called()
+
+    def test_zibal_distinguishes_cancellation_from_other_unsuccessful_callbacks(self):
+        factory = RequestFactory()
+        provider = ZibalProvider()
+        for status, cancelled in (("3", True), ("5", False), ("", False)):
+            with self.subTest(status=status):
+                request = factory.get("/callback/", {"trackId": "123", "success": "0", "status": status})
+                self.assertEqual(provider.parse_callback(request).is_cancelled, cancelled)
+
+    def test_zibal_verify_reconciles_already_verified_payments(self):
+        post = MagicMock(side_effect=[
+            (200, {"result": 201}),
+            (200, {"result": 100, "status": 1, "amount": 100_000, "orderId": "ORD-100", "refNumber": 456}),
+        ])
+        result = ZibalProvider(http_post=post).verify(
+            transaction=self._dummy_tx(currency="IRR", provider_reference="123"),
+            config={"sandbox": True},
+            callback=CallbackPayload(provider_reference="123"),
+        )
+        self.assertTrue(result.succeeded)
+        self.assertTrue(result.already_verified)
+        self.assertEqual(result.response_code, "201")
+        self.assertEqual(result.ref_id, "456")
+        self.assertEqual(
+            [call.args[0] for call in post.call_args_list],
+            ["https://gateway.zibal.ir/v1/verify", "https://gateway.zibal.ir/v1/inquiry"],
+        )
+        for call in post.call_args_list:
+            self.assertEqual(call.args[1], {"merchant": "zibal", "trackId": 123})
+
+    def test_zibal_verify_rejects_inconclusive_responses(self):
+        for responses in (
+            [(200, {"result": 100})],
+            [(200, {"result": 100, "amount": 100_000.5})],
+            [(200, {"result": 201}), (200, {"result": 100, "status": 2, "amount": 100_000})],
+            [ProviderAPIError("timeout")],
+        ):
+            with self.subTest(responses=responses), self.assertRaises(ProviderAPIError):
+                ZibalProvider(http_post=MagicMock(side_effect=responses)).verify(
+                    transaction=self._dummy_tx(currency="IRR", provider_reference="123"),
+                    config={"sandbox": True},
+                    callback=CallbackPayload(provider_reference="123"),
+                )
+
+    def test_zibal_verify_returns_definitive_failures(self):
+        for data, code in (
+            ({"result": 202}, "202"),
+            ({"result": 203}, "203"),
+            ({"result": 100, "amount": 100_000, "orderId": "OTHER"}, "order_mismatch"),
+        ):
+            with self.subTest(data=data):
+                result = ZibalProvider(http_post=MagicMock(return_value=(200, data))).verify(
+                    transaction=self._dummy_tx(currency="IRR", provider_reference="123"),
+                    config={"sandbox": True},
+                    callback=CallbackPayload(provider_reference="123"),
+                )
+                self.assertFalse(result.succeeded)
+                self.assertEqual(result.response_code, code)
 
     def test_zarinpal_sandbox_initiate_and_verify(self):
         calls = []

@@ -71,6 +71,29 @@ class AdminTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("cfg_merchant_id", form.errors)
 
+    def test_zibal_admin_can_activate_sandbox_without_a_merchant(self):
+        gateway = PaymentGatewayConfig.objects.get(slug="zibal")
+        form = PaymentGatewayConfigAdminForm(
+            data={
+                "provider": gateway.provider,
+                "slug": gateway.slug,
+                "title": gateway.title,
+                "payment_type": gateway.payment_type,
+                "is_active": "on",
+                "sort_order": 2,
+                "tax_rate_basis_points": 0,
+                "min_amount": 0,
+                "currency": "IRT",
+                "cfg_sandbox": "on",
+                "cfg_merchant": "",
+            },
+            instance=gateway,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        saved = form.save()
+        saved.full_clean()
+        self.assertIn(saved, PaymentService.get_available_gateways())
+
     def test_receipt_admin_approve_action_marks_transaction_succeeded(self):
         c2c = PaymentGatewayConfig.objects.get(slug="card-to-card")
         c2c.set_config({"card_number": "6037997000000019", "account_holder": "مالک"})

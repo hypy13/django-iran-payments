@@ -76,6 +76,30 @@ def on_payment_succeeded(sender, transaction, **kwargs):
         ...
 ```
 
+## Zibal setup
+
+Open the seeded **Zibal** gateway in Django Admin and set its payment type to
+**Direct**. For a sandbox checkout, enable **Sandbox** and activate the
+gateway. The provider sends the test merchant `zibal` even when a live merchant
+is saved. For a live checkout, disable **Sandbox** and enter the merchant code
+from your Zibal dashboard. The merchant code is stored in encrypted credentials.
+Use sandbox mode in a test environment.
+
+Mount the package URLs and configure `IRAN_PAYMENT["CALLBACK_BASE_URL"]` with the public HTTPS
+origin customers can reach after payment. The signed callback must preserve the
+state query parameter and return Zibal's `trackId`. The provider sends all
+amounts in rials, multiplying IRT amounts by ten and sending IRR amounts as-is.
+
+Zibal returns `100` on success, `102`–`104` for merchant errors, `105`
+and `113` for amount limits, and `106` for an invalid callback URL. On verify,
+`201` triggers an inquiry to confirm the payment and amount. Codes `202`
+and `203` indicate an unpaid payment or an invalid tracking ID. Inconclusive
+verification leaves the transaction open for retry.
+
+The adapter uses Zibal's v1 JSON API through the package's HTTP transport.
+See the [Zibal gateway guide](https://help.zibal.ir/ipg/) and
+[official Python sample](https://github.com/zibalco/gateway-python-sample).
+
 ## Extending with Custom Providers
 
 Implement `BasePaymentProvider` and register via `IRAN_PAYMENT["EXTRA_PROVIDERS"]` or an entry point under `django_iran_payment.providers`:

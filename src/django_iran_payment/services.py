@@ -303,6 +303,7 @@ class PaymentService:
                 raise ProviderConfigurationError("ارائه‌دهنده تراکنش یافت نشد.")
 
             callback = provider.parse_callback(request)
+            provider.validate_callback(transaction=tx, callback=callback)
             _record_event(
                 tx,
                 PaymentTransactionEvent.EventType.CALLBACK_RECEIVED,

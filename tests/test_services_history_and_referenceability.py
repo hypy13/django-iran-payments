@@ -177,6 +177,19 @@ class PaymentLifecycleAndReferenceabilityTests(TestCase):
         state = parse_qs(urlsplit(tx.callback_url).query)["state"][0]
         cb_url = reverse("django_iran_payment:callback", kwargs={"transaction_id": tx.id})
 
+        resp = self.client.get(cb_url, {"state": state, "trackId": "12346", "success": "0", "status": "3"})
+        self.assertEqual(resp.status_code, 400)
+        tx.refresh_from_db()
+        self.assertFalse(tx.is_terminal)
+
+        with patch.object(
+            type(zibal.get_provider()), "_post", return_value=(100, {"result": 100})
+        ):
+            resp = self.client.get(cb_url, {"state": state, "trackId": "12345", "success": "1", "status": "2"})
+        self.assertEqual(resp.status_code, 502)
+        tx.refresh_from_db()
+        self.assertFalse(tx.is_terminal)
+
         with patch(
             "django_iran_payment.providers.zibal.ZibalProvider.verify",
             return_value=VerificationResult(succeeded=True, ref_id="777888", card_pan="6037991122334455", response_code="100"),
@@ -189,6 +202,8 @@ class PaymentLifecycleAndReferenceabilityTests(TestCase):
         self.assertEqual(tx.ref_id, "777888")
         self.assertEqual(tx.payer_card_pan, "603799******4455")
         self.assertIn(("ok", tx.pk), events)
+        self.client.get(cb_url, {"state": state, "trackId": "12345", "success": "1", "status": "2"})
+        self.assertEqual(events.count(("ok", tx.pk)), 1)
 
         # Cancelled callback on a second transaction
         with patch(

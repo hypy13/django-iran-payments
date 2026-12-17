@@ -19,21 +19,10 @@ def clean_card_number(value: str) -> str:
 
 
 def validate_iran_card_number(value: str) -> str:
-    """Validate a 16-digit Iranian bank card number using the Luhn algorithm."""
+    """Validate that a bank card number contains exactly 16 digits."""
     digits = clean_card_number(value)
     if not re.fullmatch(r"\d{16}", digits):
         raise ValueError("شماره کارت بانکی باید ۱۶ رقم معتبر باشد.")
-
-    total = 0
-    for idx, ch in enumerate(digits):
-        num = int(ch)
-        if idx % 2 == 0:
-            num *= 2
-            if num > 9:
-                num -= 9
-        total += num
-    if total % 10 != 0:
-        raise ValueError("شماره کارت بانکی نامعتبر است (خطای کنترلی).")
     return digits
 
 

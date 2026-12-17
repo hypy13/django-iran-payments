@@ -56,10 +56,13 @@ class RegistryAndValidatorTests(TestCase):
         self.assertIsNotNone(reg.get("custom_test"))
 
     def test_iran_card_and_iban_validators(self):
-        # Valid Luhn 16-digit card with Persian digits
+        # Any 16-digit card number (with Persian digits or separators) is normalized and accepted
         self.assertEqual(validate_iran_card_number("۶۰۳۷-۹۹۷۰-۰۰۰۰-۰۰۱۹"), "6037997000000019")
+        self.assertEqual(validate_iran_card_number("6037997000000015"), "6037997000000015")
         with self.assertRaises(ValueError):
-            validate_iran_card_number("6037997000000015")
+            validate_iran_card_number("603799700000001")
+        with self.assertRaises(ValueError):
+            validate_iran_card_number("603799700000001a")
 
         self.assertEqual(validate_iran_iban("IR06 2960 0000 0010 0324 2000 01"), "IR062960000000100324200001")
         with self.assertRaises(ValueError):

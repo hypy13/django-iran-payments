@@ -115,7 +115,7 @@ class AdminTests(TestCase):
                 "tax_rate_basis_points": 0,
                 "min_amount": 0,
                 "currency": "IRT",
-                "cfg_card_number": "6037997000000019",
+                "cfg_card_number": "1234567890123456",
                 "cfg_account_holder": "مالک تست",
                 "cfg_bank_name": "ملی",
                 "cfg_iban": "",
@@ -126,4 +126,6 @@ class AdminTests(TestCase):
         self.assertEqual(post_resp.status_code, 302)
         c2c.refresh_from_db()
         self.assertTrue(c2c.is_active)
-        self.assertEqual(c2c.get_config()["card_number"], "6037997000000019")
+        self.assertEqual(c2c.get_config()["card_number"], "1234567890123456")
+        self.assertEqual(c2c.public_settings["card_number"], "1234567890123456")
+        self.assertEqual(c2c.encrypted_credentials, {})

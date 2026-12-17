@@ -65,6 +65,16 @@ class PaymentGatewayConfigAdmin(admin.ModelAdmin):
     readonly_fields = ("masked_credentials_preview", "created_at", "updated_at")
     actions = (activate_gateways, deactivate_gateways)
 
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        # Dynamic cfg_* fields are attached in PaymentGatewayConfigAdminForm.__init__(),
+        # so modelform_factory must only validate declared model fields.
+        if "fields" in kwargs and kwargs["fields"] is not None:
+            model_fields = set(self.form.Meta.fields)
+            kwargs["fields"] = [f for f in kwargs["fields"] if f in model_fields]
+        else:
+            kwargs["fields"] = self.form.Meta.fields
+        return super().get_form(request, obj=obj, change=change, **kwargs)
+
     def get_fieldsets(self, request, obj=None):
         form_instance = self.form(instance=obj)
         dynamic_fields = tuple(form_instance.dynamic_field_names)

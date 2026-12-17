@@ -92,3 +92,38 @@ class AdminTests(TestCase):
 
         gw_admin = PaymentGatewayConfigAdmin(PaymentGatewayConfig, AdminSite())
         self.assertTrue(len(gw_admin.get_fieldsets(req, c2c)) >= 3)
+
+    def test_gateway_admin_change_view_get_and_post(self):
+        c2c = PaymentGatewayConfig.objects.get(slug="card-to-card")
+        self.client.force_login(self.staff)
+
+        url = f"/admin/django_iran_payment/paymentgatewayconfig/{c2c.pk}/change/"
+        get_resp = self.client.get(url)
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, "cfg_card_number")
+        self.assertContains(get_resp, "cfg_account_holder")
+
+        post_resp = self.client.post(
+            url,
+            data={
+                "provider": c2c.provider,
+                "slug": c2c.slug,
+                "title": "کارت‌به‌کارت تست",
+                "payment_type": c2c.payment_type,
+                "is_active": "on",
+                "sort_order": 1,
+                "tax_rate_basis_points": 0,
+                "min_amount": 0,
+                "currency": "IRT",
+                "cfg_card_number": "6037997000000019",
+                "cfg_account_holder": "مالک تست",
+                "cfg_bank_name": "ملی",
+                "cfg_iban": "",
+                "cfg_instructions": "",
+                "cfg_expiry_minutes": 60,
+            },
+        )
+        self.assertEqual(post_resp.status_code, 302)
+        c2c.refresh_from_db()
+        self.assertTrue(c2c.is_active)
+        self.assertEqual(c2c.get_config()["card_number"], "6037997000000019")
